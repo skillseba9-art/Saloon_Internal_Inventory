@@ -21,12 +21,16 @@ Managing inventory across multiple salon branches manually leads to data mismatc
 ### 📸 Screenshots
 <details>
 <summary><b>1. Automated Dashboard</b></summary>
-<img src="assets/dashboard.png" alt="Dashboard" width="800"/>
+<img width="1786" height="893" alt="saloon inventory Dashboard" src="https://github.com/user-attachments/assets/6b9e5901-fd35-47f3-a3d1-3a0c04ce9f0c" />
+
 </details>
 <details>
 <summary><b>2. Branch Order Request (Sidebar UI)</b></summary>
-<img src="assets/order_form.png" alt="Order Form" width="400"/>
+<img width="1873" height="897" alt="image" src="https://github.com/user-attachments/assets/e8ca9204-8021-460a-a081-6e1de303f2b7" />
+
 </details>
+<img width="1431" height="900" alt="saloon inventory HeadOffice_Stock " src="https://github.com/user-attachments/assets/bed3a19a-e3c3-4a19-a417-31e3d2f18508" />
+<img width="1759" height="716" alt="saloon inventory automation menu" src="https://github.com/user-attachments/assets/6d3eb7ec-4d9f-4fe8-9172-c97066ecee76" />
 
 ---
 

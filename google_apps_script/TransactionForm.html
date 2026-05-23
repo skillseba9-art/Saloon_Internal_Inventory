@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= HtmlService.createHtmlOutputFromFile('Stylesheet').getContent(); ?>
+</head>
+<body>
+
+  <!-- ─── Header ─── -->
+  <div class="form-header">
+    <div class="icon">🧴</div>
+    <h2>Record Service Use</h2>
+    <p>Log product usage at branch</p>
+  </div>
+
+  <!-- ─── Messages ─── -->
+  <div id="successMsg" class="message message-success">
+    <span>✅</span>
+    <span id="successText">Recorded successfully!</span>
+  </div>
+  <div id="errorMsg" class="message message-error">
+    <span>❌</span>
+    <span id="errorText">An error occurred!</span>
+  </div>
+
+  <!-- ─── Form ─── -->
+  <form id="transactionForm">
+
+    <!-- Branch Selection -->
+    <div class="form-group">
+      <label>Branch <span class="required">*</span></label>
+      <select id="branch" class="form-control" required>
+        <option value="">— Select Branch —</option>
+      </select>
+    </div>
+
+    <!-- Transaction Type -->
+    <div class="form-group">
+      <label>Type <span class="required">*</span></label>
+      <select id="transactionType" class="form-control" required>
+        <option value="">— Select Type —</option>
+        <option value="Service Use" selected>🧴 Service Use</option>
+        <option value="Damage">💔 Damage</option>
+        <option value="Return">🔄 Return</option>
+        <option value="Adjustment">📝 Adjustment</option>
+      </select>
+    </div>
+
+    <!-- Product Selection -->
+    <div class="form-group">
+      <label>Product <span class="required">*</span></label>
+      <select id="productId" class="form-control" required>
+        <option value="">— Select Product —</option>
+      </select>
+
+      <!-- Branch Stock Info -->
+      <div id="stockInfo" class="product-info">
+        <div class="info-row">
+          <span class="info-label">Branch Current Stock:</span>
+          <span class="info-value" id="branchStock">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quantity -->
+    <div class="form-group">
+      <label>Quantity <span class="required">*</span></label>
+      <input type="number" id="quantity" class="form-control" 
+             min="1" placeholder="Enter quantity" required>
+    </div>
+
+    <!-- Staff Name -->
+    <div class="form-group">
+      <label>Staff Name <span class="required">*</span></label>
+      <input type="text" id="staffName" class="form-control" 
+             placeholder="e.g., Rima, Sonia" required>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-group">
+      <button type="button" class="btn btn-secondary" onclick="resetForm()">
+        🔄 Reset
+      </button>
+      <button type="submit" id="submitBtn" class="btn btn-primary">
+        📤 Record
+      </button>
+    </div>
+  </form>
+
+  <!-- ─── Footer ─── -->
+  <div class="form-footer">
+    📦 Saloon Inventory Management System
+  </div>
+
+  <!-- ─── JavaScript ─── -->
+  <script>
+    var productsData = [];
+
+    document.addEventListener('DOMContentLoaded', function() {
+      loadBranches();
+      loadProducts();
+    });
+
+    function loadBranches() {
+      google.script.run
+        .withSuccessHandler(function(branches) {
+          var select = document.getElementById('branch');
+          branches.forEach(function(b) {
+            var opt = document.createElement('option');
+            opt.value = b;
+            opt.textContent = b;
+            select.appendChild(opt);
+          });
+        })
+        .withFailureHandler(showError)
+        .getBranchList();
+    }
+
+    function loadProducts() {
+      google.script.run
+        .withSuccessHandler(function(products) {
+          productsData = products;
+          var select = document.getElementById('productId');
+          products.forEach(function(p) {
+            var opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.id + ' — ' + p.name;
+            select.appendChild(opt);
+          });
+        })
+        .withFailureHandler(showError)
+        .getProductList();
+    }
+
+    // Show stock when Branch or Product changes
+    document.getElementById('branch').addEventListener('change', fetchBranchStock);
+    document.getElementById('productId').addEventListener('change', fetchBranchStock);
+
+    function fetchBranchStock() {
+      var branch = document.getElementById('branch').value;
+      var productId = document.getElementById('productId').value;
+      var infoCard = document.getElementById('stockInfo');
+
+      if (!branch || !productId) {
+        infoCard.classList.remove('visible');
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(function(stock) {
+          document.getElementById('branchStock').textContent = stock + ' units';
+          infoCard.classList.add('visible');
+        })
+        .withFailureHandler(function() {
+          document.getElementById('branchStock').textContent = '—';
+          infoCard.classList.add('visible');
+        })
+        .getBranchStockForProduct(branch, productId);
+    }
+
+    // ─── Form Submit ───
+    document.getElementById('transactionForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      var formData = {
+        branch: document.getElementById('branch').value,
+        transactionType: document.getElementById('transactionType').value,
+        productId: document.getElementById('productId').value,
+        quantity: parseInt(document.getElementById('quantity').value, 10),
+        staffName: document.getElementById('staffName').value.trim()
+      };
+
+      if (!formData.branch || !formData.productId || !formData.quantity || !formData.staffName) {
+        showError('Please fill in all required fields!');
+        return;
+      }
+
+      if (formData.quantity <= 0) {
+        showError('Quantity must be greater than 0!');
+        return;
+      }
+
+      setLoading(true);
+      hideMessages();
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          setLoading(false);
+          showSuccess('✅ Recorded successfully!');
+          resetForm();
+        })
+        .withFailureHandler(function(err) {
+          setLoading(false);
+          showError(err.message || 'Failed to record transaction!');
+        })
+        .submitTransaction(formData);
+    });
+
+    // ─── UI Helpers ───
+    function setLoading(loading) {
+      var btn = document.getElementById('submitBtn');
+      if (loading) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Recording...';
+      } else {
+        btn.disabled = false;
+        btn.innerHTML = '📤 Record';
+      }
+    }
+
+    function showSuccess(msg) {
+      document.getElementById('successText').textContent = msg;
+      document.getElementById('successMsg').classList.add('visible');
+    }
+
+    function showError(msg) {
+      document.getElementById('errorText').textContent = 
+        (typeof msg === 'string') ? msg : 'An error occurred!';
+      document.getElementById('errorMsg').classList.add('visible');
+    }
+
+    function hideMessages() {
+      document.getElementById('successMsg').classList.remove('visible');
+      document.getElementById('errorMsg').classList.remove('visible');
+    }
+
+    function resetForm() {
+      document.getElementById('transactionForm').reset();
+      document.getElementById('stockInfo').classList.remove('visible');
+      hideMessages();
+    }
+  </script>
+
+</body>
+</html>

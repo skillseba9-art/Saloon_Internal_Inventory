@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= HtmlService.createHtmlOutputFromFile('Stylesheet').getContent(); ?>
+</head>
+<body>
+
+  <!-- ─── Header ─── -->
+  <div class="form-header">
+    <div class="icon">📝</div>
+    <h2>New Order Request</h2>
+    <p>Submit a new order to Head Office</p>
+  </div>
+
+  <!-- ─── Messages ─── -->
+  <div id="successMsg" class="message message-success">
+    <span>✅</span>
+    <span id="successText">Order submitted successfully!</span>
+  </div>
+  <div id="errorMsg" class="message message-error">
+    <span>❌</span>
+    <span id="errorText">An error occurred!</span>
+  </div>
+
+  <!-- ─── Order Form ─── -->
+  <form id="orderForm">
+
+    <!-- Branch Selection -->
+    <div class="form-group">
+      <label>Branch <span class="required">*</span></label>
+      <select id="branch" class="form-control" required>
+        <option value="">— Select Branch —</option>
+      </select>
+    </div>
+
+    <!-- Product Selection -->
+    <div class="form-group">
+      <label>Product <span class="required">*</span></label>
+      <select id="productId" class="form-control" required>
+        <option value="">— Select Product —</option>
+      </select>
+
+      <!-- Product Info Card -->
+      <div id="productInfo" class="product-info">
+        <div class="info-row">
+          <span class="info-label">Category:</span>
+          <span class="info-value" id="pCategory">—</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Unit:</span>
+          <span class="info-value" id="pUnit">—</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">HO Stock:</span>
+          <span class="info-value" id="pHoStock">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quantity -->
+    <div class="form-group">
+      <label>Quantity <span class="required">*</span></label>
+      <input type="number" id="quantity" class="form-control" 
+             min="1" placeholder="Enter quantity" required>
+    </div>
+
+    <!-- Remarks -->
+    <div class="form-group">
+      <label>Remarks</label>
+      <textarea id="remarks" class="form-control" 
+                placeholder="Additional notes (optional)"></textarea>
+    </div>
+
+    <!-- Buttons -->
+    <div class="btn-group">
+      <button type="button" class="btn btn-secondary" onclick="resetForm()">
+        🔄 Reset
+      </button>
+      <button type="submit" id="submitBtn" class="btn btn-primary">
+        📤 Submit Order
+      </button>
+    </div>
+  </form>
+
+  <!-- ─── Footer ─── -->
+  <div class="form-footer">
+    📦 Saloon Inventory Management System
+  </div>
+
+  <!-- ─── JavaScript ─── -->
+  <script>
+    // ═══════════════════════════════════════
+    // 🔧 INITIALIZATION
+    // ═══════════════════════════════════════
+
+    // Product data cache
+    var productsData = [];
+
+    /**
+     * Populate dropdowns on page load
+     */
+    document.addEventListener('DOMContentLoaded', function() {
+      loadBranches();
+      loadProducts();
+    });
+
+    /**
+     * Populate Branch dropdown
+     */
+    function loadBranches() {
+      google.script.run
+        .withSuccessHandler(function(branches) {
+          var select = document.getElementById('branch');
+          branches.forEach(function(b) {
+            var opt = document.createElement('option');
+            opt.value = b;
+            opt.textContent = b;
+            select.appendChild(opt);
+          });
+        })
+        .withFailureHandler(showError)
+        .getBranchList();
+    }
+
+    /**
+     * Populate Product dropdown
+     */
+    function loadProducts() {
+      google.script.run
+        .withSuccessHandler(function(products) {
+          productsData = products;
+          var select = document.getElementById('productId');
+          products.forEach(function(p) {
+            var opt = document.createElement('option');
+            opt.value = p.id;
+            opt.textContent = p.id + ' — ' + p.name;
+            opt.dataset.category = p.category;
+            opt.dataset.unit = p.unit;
+            select.appendChild(opt);
+          });
+        })
+        .withFailureHandler(showError)
+        .getProductList();
+    }
+
+
+    // ═══════════════════════════════════════
+    // 📋 PRODUCT INFO DISPLAY
+    // ═══════════════════════════════════════
+
+    /**
+     * Show info card when product is selected
+     */
+    document.getElementById('productId').addEventListener('change', function() {
+      var productId = this.value;
+      var infoCard = document.getElementById('productInfo');
+
+      if (!productId) {
+        infoCard.classList.remove('visible');
+        return;
+      }
+
+      // Find product in cached data
+      var product = productsData.find(function(p) { return p.id === productId; });
+      if (product) {
+        document.getElementById('pCategory').textContent = product.category;
+        document.getElementById('pUnit').textContent = product.unit;
+      }
+
+      // Fetch HO Stock
+      google.script.run
+        .withSuccessHandler(function(stock) {
+          document.getElementById('pHoStock').textContent = stock + ' units';
+          infoCard.classList.add('visible');
+        })
+        .withFailureHandler(function() {
+          document.getElementById('pHoStock').textContent = '—';
+          infoCard.classList.add('visible');
+        })
+        .getHOStockForProduct(productId);
+    });
+
+
+    // ═══════════════════════════════════════
+    // 📤 FORM SUBMISSION
+    // ═══════════════════════════════════════
+
+    document.getElementById('orderForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      // Collect form data
+      var formData = {
+        branch: document.getElementById('branch').value,
+        productId: document.getElementById('productId').value,
+        quantity: parseInt(document.getElementById('quantity').value, 10),
+        remarks: document.getElementById('remarks').value.trim()
+      };
+
+      // Validate
+      if (!formData.branch || !formData.productId || !formData.quantity) {
+        showError('Please fill in all required fields!');
+        return;
+      }
+
+      if (formData.quantity <= 0) {
+        showError('Quantity must be greater than 0!');
+        return;
+      }
+
+      // Disable button & show loading
+      setLoading(true);
+      hideMessages();
+
+      // Submit to Apps Script
+      google.script.run
+        .withSuccessHandler(function(result) {
+          setLoading(false);
+          showSuccess('✅ Order submitted! Request ID: ' + result.requestId);
+          resetForm();
+        })
+        .withFailureHandler(function(err) {
+          setLoading(false);
+          showError(err.message || 'Failed to submit order!');
+        })
+        .submitOrder(formData);
+    });
+
+
+    // ═══════════════════════════════════════
+    // 🔧 UI HELPERS
+    // ═══════════════════════════════════════
+
+    function setLoading(loading) {
+      var btn = document.getElementById('submitBtn');
+      if (loading) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Submitting...';
+      } else {
+        btn.disabled = false;
+        btn.innerHTML = '📤 Submit Order';
+      }
+    }
+
+    function showSuccess(msg) {
+      var el = document.getElementById('successMsg');
+      document.getElementById('successText').textContent = msg;
+      el.classList.add('visible');
+    }
+
+    function showError(msg) {
+      var el = document.getElementById('errorMsg');
+      document.getElementById('errorText').textContent = 
+        (typeof msg === 'string') ? msg : 'An error occurred!';
+      el.classList.add('visible');
+    }
+
+    function hideMessages() {
+      document.getElementById('successMsg').classList.remove('visible');
+      document.getElementById('errorMsg').classList.remove('visible');
+    }
+
+    function resetForm() {
+      document.getElementById('orderForm').reset();
+      document.getElementById('productInfo').classList.remove('visible');
+      hideMessages();
+    }
+  </script>
+
+</body>
+</html>

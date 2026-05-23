@@ -31,7 +31,8 @@ Managing inventory across multiple salon branches manually leads to data mismatc
 
 
 </details>
-<img width="1431" height="900" alt="saloon inventory HeadOffice_Stock " src="https://github.com/user-attachments/assets/bed3a19a-e3c3-4a19-a417-31e3d2f18508" />
+<img width="1873" height="897" alt="image" src="https://github.com/user-attachments/assets/49abe48c-bd82-4ab2-a075-dd344214244b" />
+
 <img width="1759" height="716" alt="saloon inventory automation menu" src="https://github.com/user-attachments/assets/6d3eb7ec-4d9f-4fe8-9172-c97066ecee76" />
 
 ---
